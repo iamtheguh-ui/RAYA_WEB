@@ -80,24 +80,91 @@
     if (S.route.name === 'home') R.header({ variant: 'home' });
   };
 
-  /* ---------------- bottom nav ---------------- */
-  function renderNav() {
-    const nav = R.$('#bottomNav');
+  /* ---------------- navigation ---------------- */
+function renderNav() {
     const user = S.user;
-    if (!user) { nav.classList.add('hidden'); return; }
-    nav.classList.remove('hidden');
+    if (!user) { S.hideSideBar ? '' : R.$('#appShell').classList.add('hidden'); R.$('#bottomNav').classList.add('hidden'); showLogin(); return; }
+    S.hideSideBar = window.innerWidth < 760 && !S.sideBarToggled;
+    R.$('#bottomNav').classList.add('hidden');
+    R.$('#appShell').classList.remove('hidden');
     const showLaporan = !user.isAss && !user.isManager;
     const active = S.route.name;
-    const items = [
-      { route: 'home', icon: 'home', label: 'HOME', on: active === 'home' || !['laporan', 'profile'].includes(active) },
+    const navItems = [
+      { route: 'home', icon: 'home', label: 'HOME', on: active === 'home' },
       showLaporan ? { route: 'laporan', icon: 'doc', label: 'LAPORAN', on: active === 'laporan' } : null,
       { route: 'profile', icon: 'user', label: 'PROFILE', on: active === 'profile' }
     ].filter(Boolean);
-    nav.innerHTML = items.map((it) =>
+
+    // Render bottom nav (kept for fallback/desktop if needed)
+    const nav = R.$('#bottomNav');
+    nav.innerHTML = navItems.map((it) =>
       '<button class="nav-item ' + (it.on ? 'is-active' : '') + '" data-nav="' + it.route + '">' +
         R.icon(it.icon) + '<span>' + it.label + '</span><i class="nav-dot"></i></button>'
     ).join('');
-  }
+
+    // Render side bar
+    const sideBar = '<div class="side-bar" id="sideBar">' +
+      '<div class="hdr">' +
+        '<span class="side-bar-title">RAYA</span>' +
+        '<button class="close-side-bar" aria-label="Tutup menu"><i class="icon-arrow-left" aria-hidden="true"></i></button>' +
+      '</div>' +
+      '<div class="side-nav">' +
+        navItems.map((it) =>
+          '<div class="nav-item ' + (it.on ? 'is-active' : '') + '" data-nav="' + it.route + '">' +
+            R.icon(it.icon) + '<span>' + it.label + '</span>' +
+            (it.route !== 'home' && it.route !== 'profile' ? '<span class="side-badge">NEW</span>' : '') +
+          '</div>'
+        ).join('') +
+      '</div>' +
+    '</div>';
+
+    // Insert side bar after header, before main content
+    const header = R.$('#appHeader');
+    if (header) {
+      header.insertAdjacentHTML('afterend', sideBar);
+    }
+
+    // Add toggle click handlers for mobile
+    const hamburger = R.$('.hamburger');
+    if (hamburger) {
+      hamburger.onclick = () => {
+        S.sideBarToggled = !S.sideBarToggled;
+        const sideBar = R.$('#sideBar');
+        if (sideBar) sideBar.classList.toggle('expanded', S.sideBarToggled);
+      };
+    }
+
+    const closeBtn = R.$('.close-side-bar');
+    if (closeBtn) {
+      closeBtn.onclick = () => {
+        S.sideBarToggled = false;
+        const sideBar = R.$('#sideBar');
+        if (sideBar) sideBar.classList.remove('expanded');
+      };
+    }
+
+    // Click outside to close on mobile
+    document.addEventListener('click', (e) => {
+      if (window.innerWidth < 760 && !e.target.closest('.side-bar') && !e.target.closest('.hamburger')) {
+        S.sideBarToggled = false;
+        const sideBar = R.$('#sideBar');
+        if (sideBar) sideBar.classList.remove('expanded');
+      }
+    });
+
+    // Attach data-nav handlers to side bar items
+    R.$$('.side-nav .nav-item', document.querySelector('#sideBar')).forEach((el) => {
+      el.onclick = () => {
+        const route = el.dataset.nav;
+        R.nav(route);
+        if (window.innerWidth < 760) {
+          S.sideBarToggled = false;
+          const sb = R.$('#sideBar');
+          if (sb) sb.classList.remove('expanded');
+        }
+      };
+    });
+}
 
   /* ---------------- router ---------------- */
   let rendering = false;
@@ -310,7 +377,7 @@
       if (back) { e.preventDefault(); R.back(); return; }
     });
     window.addEventListener('hashchange', () => {
-      if (S.user) renderRoute();
+      renderRoute();
     });
     window.addEventListener('scroll', () => {
       const h = R.$('#appHeader');
