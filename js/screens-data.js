@@ -484,7 +484,11 @@
 
     const groups = laporanGroups(mine);
     const values = {};
-    groups.forEach((g) => g.fields.forEach((f) => { values[f.offset] = String(f.value || ''); }));
+    const extraOffsets = {};
+    groups.forEach((g) => g.fields.forEach((f) => {
+      values[f.offset] = String(f.value || '');
+      if (f.extra) extraOffsets[f.offset] = true;
+    }));
 
     view.innerHTML =
       '<div class="profile-hero" style="padding:18px;text-align:left">' +
@@ -525,7 +529,11 @@
       const label = btn.innerHTML;
       btn.innerHTML = '<span class="spinner" style="border-color:rgba(255,255,255,.3);border-top-color:#fff"></span>MENGIRIM…';
       const params = { sheet: 'LAPORAN SORE', kodeSales: user.kode };
-      Object.keys(values).forEach((k) => { params['col_' + k] = String(values[k] || '').trim(); });
+      Object.keys(values).forEach((k) => {
+        const val = String(values[k] || '').trim();
+        if (extraOffsets[k] && !val) return;
+        params['col_' + k] = val;
+      });
       const res = await R.api.legacy(params);
       const success = res.ok && (!res.json || res.json.success !== false);
       if (success) {

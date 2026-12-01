@@ -390,6 +390,16 @@
   };
 
   /* ---------------- laporan ---------------- */
+  // Product names on the Laporan Sore sheet are shown as product codes in the app.
+  function laporanLabel(label) {
+    return String(label)
+      .replace(/CHOCOPIE/gi, 'NXC-E02K')
+      .replace(/BEVERAGE/gi, 'CSD-E02K')
+      .replace(/NEXTAR\s*2K/gi, 'NXT-E02K')
+      .replace(/WAFER\s*2K/gi, 'WFR-E02K')
+      .replace(/WFR\s*2K/gi, 'WFR-E02K');
+  }
+
   D.parseLaporan = function (rows) {
     if (!rows || rows.length < 5) return [];
     const rawCats = (rows[3] || []).map((c) => String(c).replace(/"/g, '').trim());
@@ -397,6 +407,9 @@
     let last = '';
     rawCats.forEach((c) => { if (c) last = c; cats.push(last); });
     const headers = (rows[4] || []).map((c) => String(c).replace(/"/g, '').trim());
+    const hasWafer5Omset = headers.some((h) => /^WFR[\s-]*E05K$/i.test(h));
+    const hasWafer5Ec = headers.some((h) => /^EC\s+WFR[\s-]*E05K$/i.test(h));
+    const extraBase = headers.length;
     const out = [];
     for (let r = 5; r < rows.length; r++) {
       const c = rows[r];
@@ -409,11 +422,32 @@
         if (!h) continue;
         const cat = cats[i] || 'LAINNYA';
         if (!groups.has(cat)) groups.set(cat, []);
-        groups.get(cat).push({ label: h, value: String(c[i] || '').trim(), offset: i });
+        groups.get(cat).push({ label: laporanLabel(h), value: String(c[i] || '').trim(), offset: i });
+      }
+      const groupList = Array.from(groups.entries()).map(([category, fields]) => ({ category, fields }));
+      // WFR-E05K has no dedicated columns on the sheet yet: use the next two
+      // free columns (OMSET + EC) so the form can still be filled and read back.
+      if (!hasWafer5Omset || !hasWafer5Ec) {
+        const omset = groupList.find((g) => /OMSET/i.test(g.category) && !/PRODUKTIVITAS/i.test(g.category));
+        const prod = groupList.find((g) => /PRODUKTIVITAS/i.test(g.category));
+        if (!hasWafer5Omset && omset) {
+          omset.fields.push({
+            label: 'WFR-E05K', value: String(c[extraBase] || '').trim(),
+            offset: extraBase, extra: true
+          });
+        }
+        if (!hasWafer5Ec && prod) {
+          const f = {
+            label: 'EC WFR-E05K', value: String(c[extraBase + 1] || '').trim(),
+            offset: extraBase + 1, extra: true
+          };
+          const idx = prod.fields.findIndex((x) => /^EC\s+NXT[\s-]*E02K$/i.test(x.label));
+          if (idx >= 0) prod.fields.splice(idx + 1, 0, f); else prod.fields.push(f);
+        }
       }
       out.push({
         depo: String(c[0] || '').trim(), kode, nama: String(c[2] || '').trim(),
-        groups: Array.from(groups.entries()).map(([category, fields]) => ({ category, fields }))
+        groups: groupList
       });
     }
     return out;
