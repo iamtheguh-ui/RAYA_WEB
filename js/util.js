@@ -312,15 +312,17 @@
 
   R.confirm = function (opts) {
     return new Promise((resolve) => {
+      let settled = false;
+      const finish = (val) => { if (settled) return; settled = true; resolve(val); };
       const m = R.sheet(
         '<div class="modal-head"><div><h3>' + R.esc(opts.title || 'Konfirmasi') + '</h3><p>' + R.esc(opts.message || '') + '</p></div>' +
         '<button class="modal-x" data-close aria-label="Tutup">' + R.iconSvg('x') + '</button></div>' +
         '<div class="modal-actions"><button class="btn btn-ghost" data-no>Tidak</button>' +
         '<button class="btn ' + (opts.danger ? 'btn-danger' : 'btn-primary') + '" data-yes>' + R.esc(opts.yes || 'Ya') + '</button></div>',
-        { center: true, onClose: () => resolve(false) }
+        { center: true, onClose: () => finish(false) }
       );
-      m.body.querySelector('[data-yes]').onclick = () => { m.close(); resolve(true); };
-      m.body.querySelector('[data-no]').onclick = () => { m.close(); resolve(false); };
+      m.body.querySelector('[data-yes]').onclick = () => { finish(true); m.close(); };
+      m.body.querySelector('[data-no]').onclick = () => { finish(false); m.close(); };
     });
   };
 
