@@ -528,10 +528,37 @@
       btn.disabled = true;
       const label = btn.innerHTML;
       btn.innerHTML = '<span class="spinner" style="border-color:rgba(255,255,255,.3);border-top-color:#fff"></span>MENGIRIM…';
-      const params = { sheet: 'LAPORAN SORE', kodeSales: user.kode };
-      Object.keys(values).forEach((k) => {
-        const val = String(values[k] || '').trim();
-        if (extraOffsets[k] && !val) return;
+      // Map form values to 9-column LS sheet format (gid 1184629556):
+      // col_0=Waktu, col_1=Depo, col_2=KodeSales, col_3=NamaSales,
+      // col_4=Brand(EC), col_5=ECValue, col_6=Omset, col_7=IPT, col_8=NOO
+      const primaryBrand = Object.keys(values).find(
+        k => /^NXC|^CSD|^WFR-E02K|^NXT/.test(k)
+      );
+      const primaryEc = primaryBrand ? String(values[primaryBrand] || '').trim() : '';
+      const omsetVal = Object.keys(values).find(
+        k => /^WFR-E05K|^EC WFR-E05K|IPT WFR-E02K/.test(k) && String(values[k] || '').trim()
+      );
+      const iptVal = Object.keys(values).find(
+        k => /^IPT WAFER 2k|^BMA|^PTA|^TIDAK ADA UANG/.test(k) && String(values[k] || '').trim()
+      );
+      const nooVal = Object.keys(values).find(
+        k => k === 'NOO' || (k.includes('NOO') && String(values[k] || '').trim())
+      );
+      const formValues = {
+        'col_0': R.fmtDate(new Date(), { iso: true }),  // Waktu ISO format
+        'col_1': (values['depo'] || values['Depo'] || '').trim(),
+        'col_2': user.kode,
+        'col_3': user.nama || '',
+        'col_4': primaryBrand || 'KSNI',              // Brand/EC code
+        'col_5': primaryEc || '',                     // EC value
+        'col_6': omsetVal ? String(values[omsetVal] || '').trim() : '',  // Omset
+        'col_7': iptVal ? String(values[iptVal] || '').trim() : '',      // IPT
+        'col_8': nooVal ? String(values[nooVal] || '').trim() : '',      // NOO
+      };
+      const params = { sheet: 'LS', kodeSales: user.kode };
+      Object.keys(formValues).forEach((k) => {
+        const val = String(formValues[k] || '').trim();
+        if (!val) return;
         params['col_' + k] = val;
       });
       const res = await R.api.legacy(params);
